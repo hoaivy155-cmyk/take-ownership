@@ -37,8 +37,7 @@ def list_orders(phone: Optional[str] = Query(None)):
     result = []
     for order_row in order_rows:
         o = row_to_dict(order_row)
-        if o.get("created_at"):
-            o["created_at"] = str(o["created_at"])
+        o["created_at"] = str(o["created_at"]) if o.get("created_at") else ""
 
         if phone and o["customer_phone"] != phone:
             continue
@@ -59,8 +58,7 @@ def get_order(order_code: str):
     if not row:
         raise HTTPException(status_code=404, detail="Order not found")
     o = row_to_dict(row)
-    if o.get("created_at"):
-        o["created_at"] = str(o["created_at"])
+    o["created_at"] = str(o["created_at"]) if o.get("created_at") else ""
 
     items_stmt = select(order_items).where(order_items.c.order_id == o["id"])
     with engine.connect() as conn2:

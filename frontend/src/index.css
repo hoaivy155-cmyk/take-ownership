@@ -1,0 +1,26 @@
+:root {
+  --color-primary: #06D6A0;
+  --color-secondary: #FFC145;
+  --color-tertiary: #F78C6B;
+  --color-info: #118AB2;
+  --color-highlight: #EF476F;
+  --color-midnight: #073B4C;
+  --color-sea-mist: #CDD8DB;
+  --color-bg: #F0F4F5;
+  --font-body: 'Instrument Sans', sans-serif;
+  --font-accent: 'Instrument Serif', serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--font-body);
+  background: var(--color-bg);
+  color: var(--color-midnight);
+  min-height: 100vh;
+}
+
+a { color: inherit; text-decoration: none; }
+button { cursor: pointer; font-family: var(--font-body); }
+input, select, textarea { font-family: var(--font-body); }

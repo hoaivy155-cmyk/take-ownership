@@ -30,6 +30,14 @@ app.include_router(orders_router)
 @app.on_event("startup")
 def startup():
     create_tables()
+    # Auto-seed if database is empty
+    from sqlalchemy import select, func
+    from .db import engine, products as products_table
+    with engine.connect() as conn:
+        count = conn.execute(select(func.count()).select_from(products_table)).scalar()
+    if count == 0:
+        from backend.seed import run_seed
+        run_seed()
 
 
 @app.get("/health")
