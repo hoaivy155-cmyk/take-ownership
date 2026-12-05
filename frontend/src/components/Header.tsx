@@ -21,10 +21,12 @@ export default function Header() {
       <Link to="/" style={{ fontWeight: 700, fontSize: '1.2rem', color: '#06D6A0', letterSpacing: '-0.02em' }}>
         Take Ownership
       </Link>
-      <nav style={{ display: 'flex', gap: '1.5rem', alignItems: 'center' }}>
+      <nav style={{ display: 'flex', gap: '1.25rem', alignItems: 'center' }}>
         <Link to="/" style={{ color: '#CDD8DB', fontSize: '0.9rem' }}>Shop</Link>
-        <Link to="/admin/products" style={{ color: '#CDD8DB', fontSize: '0.9rem' }}>Admin: Products</Link>
-        <Link to="/admin/orders" style={{ color: '#CDD8DB', fontSize: '0.9rem' }}>Admin: Orders</Link>
+        <Link to="/orders" style={{ color: '#CDD8DB', fontSize: '0.9rem' }}>My Orders</Link>
+        <Link to="/admin" style={{ color: '#CDD8DB', fontSize: '0.9rem' }}>Overview</Link>
+        <Link to="/admin/products" style={{ color: '#CDD8DB', fontSize: '0.9rem' }}>Products</Link>
+        <Link to="/admin/orders" style={{ color: '#CDD8DB', fontSize: '0.9rem' }}>Orders</Link>
         <button
           data-testid="cart-button"
           onClick={() => navigate('/cart')}

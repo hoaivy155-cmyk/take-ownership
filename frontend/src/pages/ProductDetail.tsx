@@ -6,17 +6,22 @@ import GradeBadge from '../components/GradeBadge'
 import BatteryBar from '../components/BatteryBar'
 import MoneyAmount from '../components/MoneyAmount'
 import { GRADE_LABEL, CATEGORY_LABEL } from '../utils'
+import { useRecentlyViewed } from '../hooks/useRecentlyViewed'
 
 export default function ProductDetail() {
   const { id } = useParams<{ id: string }>()
   const [product, setProduct] = useState<Product | null>(null)
   const [qty, setQty] = useState(1)
   const [added, setAdded] = useState(false)
-  const { addItem, updateQty, items } = useCart()
+  const { addItem: addToCart, updateQty, items } = useCart()
+  const { addItem: recordView } = useRecentlyViewed()
   const navigate = useNavigate()
 
   useEffect(() => {
-    if (id) getProduct(id).then(setProduct).catch(() => navigate('/'))
+    if (id) getProduct(id).then(p => {
+      setProduct(p)
+      recordView({ id: p.id, name: p.name, price: p.price, image: p.image, grade: p.grade })
+    }).catch(() => navigate('/'))
   }, [id])
 
   if (!product) return <div style={{ padding: '2rem', textAlign: 'center' }}>Loading...</div>
@@ -27,7 +32,7 @@ export default function ProductDetail() {
 
   const handleAddToCart = () => {
     if (soldOut) return
-    addItem({
+    addToCart({
       product_id: product.id,
       name: product.name,
       price: product.price,

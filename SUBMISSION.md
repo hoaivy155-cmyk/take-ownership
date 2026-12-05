@@ -1,7 +1,7 @@
 # Submission — Take Ownership
 
 ## Team
-- (your name here)
+- Do Hoai Vy 
 
 ## URL
 http://localhost:5173
@@ -15,21 +15,24 @@ npm run dev
 Then open http://localhost:5173
 
 ## Extras built
+- Sort products by price (asc/desc) and battery (desc)
 - Cart survives browser refresh (localStorage)
 - Checkout validates phone (10 digits starting with 0) and email format
-- Sort products by price (asc/desc) and battery (desc)
-- Delete product in admin (with confirmation)
-- Change order status in admin (Cancelled restores stock)
+- Delete product in admin (with confirmation dialog)
+- Change order status in admin; Cancelled restores stock
+- Order lookup by phone number (/orders)
+- Admin overview: revenue, order count, low-stock list (/admin)
+
+## Custom extra feature
+**Recently Viewed** — lưu 5 sản phẩm vừa xem gần nhất vào localStorage, hiển thị ở cuối Home page khi không có filter đang hoạt động. Tồn tại sau khi refresh.
 
 ## What isn't finished
-- Order lookup by phone number (page not implemented)
-- Admin overview dashboard (revenue, order count, low-stock list)
-- One custom extra feature
+- Authentication / authorization (not required by spec)
 
 ## Extra setup steps
-None. `npm install` runs `uv sync` automatically via postinstall.
+None. `npm install` runs `uv sync` automatically via postinstall hook.
 
-## Notes
-- Backend: FastAPI + SQLAlchemy Core + SQLite (`data.db`)
-- Frontend: React + Vite + TypeScript, no CSS framework
-- Tests: 27 backend tests (pytest) + 8 frontend unit tests (Vitest) + 3 e2e tests (Playwright)
+## Test results
+- pytest: 27/27 passed
+- Vitest: 8/8 passed
+- Playwright e2e: 3/3 passed

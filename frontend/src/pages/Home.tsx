@@ -4,6 +4,7 @@ import { getProducts, Product } from '../api'
 import GradeBadge from '../components/GradeBadge'
 import MoneyAmount from '../components/MoneyAmount'
 import { CATEGORY_LABEL } from '../utils'
+import { useRecentlyViewed } from '../hooks/useRecentlyViewed'
 
 const GRADES = ['A', 'B', 'C', 'Parts']
 const CATEGORIES = [
@@ -25,6 +26,7 @@ export default function Home() {
   const [category, setCategory] = useState('')
   const [grade, setGrade] = useState('')
   const [sort, setSort] = useState('')
+  const { items: recentItems } = useRecentlyViewed()
 
   useEffect(() => {
     getProducts({ search, category, grade, sort }).then(setProducts)
@@ -105,6 +107,39 @@ export default function Home() {
       </div>
       {products.length === 0 && (
         <p style={{ textAlign: 'center', color: '#8aabb5', marginTop: '3rem' }}>No products found.</p>
+      )}
+
+      {/* Recently Viewed */}
+      {recentItems.length > 0 && !search && !category && !grade && (
+        <div style={{ marginTop: '3rem' }}>
+          <h2 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '1rem', color: '#073B4C' }}>
+            Recently Viewed
+          </h2>
+          <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+            {recentItems.map(item => (
+              <Link key={item.id} to={`/products/${item.id}`}
+                style={{ textDecoration: 'none', color: 'inherit' }}>
+                <div style={{
+                  background: '#fff', borderRadius: '10px', padding: '0.75rem 1rem',
+                  display: 'flex', alignItems: 'center', gap: '0.75rem',
+                  boxShadow: '0 1px 3px rgba(7,59,76,0.07)', minWidth: '220px',
+                }}>
+                  <div style={{ width: '44px', height: '44px', background: '#F0F4F5', borderRadius: '6px', overflow: 'hidden', flexShrink: 0 }}>
+                    {item.image
+                      ? <img src={`/images/${item.image.replace('images/', '')}`} alt={item.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem' }}>📦</div>
+                    }
+                  </div>
+                  <div>
+                    <p style={{ fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.15rem' }}>{item.name}</p>
+                    <GradeBadge grade={item.grade} />
+                  </div>
+                  <MoneyAmount amount={item.price} style={{ fontSize: '0.85rem', fontWeight: 700, marginLeft: 'auto' }} />
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
       )}
     </div>
   )
