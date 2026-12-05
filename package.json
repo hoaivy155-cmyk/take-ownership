@@ -1,0 +1,16 @@
+{
+  "name": "take-ownership",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": ["frontend"],
+  "scripts": {
+    "postinstall": "uv sync",
+    "dev": "concurrently \"uv run uvicorn backend.app.main:app --reload --port 8000\" \"npm run dev --workspace=frontend\"",
+    "seed": "uv run python backend/seed.py",
+    "test": "npm run test --workspace=frontend && uv run pytest backend/tests -v && npx playwright test"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "@playwright/test": "^1.49.1"
+  }
+}
