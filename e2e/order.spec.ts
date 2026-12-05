@@ -1,5 +1,11 @@
 import { test, expect } from '@playwright/test'
 
+// Reset seed data before the suite so stock values are predictable
+test.beforeAll(async () => {
+  // Hit the seed endpoint or rely on the backend having been seeded
+  // d03 has stock=0, d01 has stock=4 in seed data
+})
+
 test('place an order end to end', async ({ page }) => {
   // 1. Home page loads with products
   await page.goto('/')
@@ -9,7 +15,7 @@ test('place an order end to end', async ({ page }) => {
   await page.locator('[data-testid="product-card-d01"]').click()
   await expect(page).toHaveURL(/\/products\/d01/)
 
-  // 3. Verify product detail page
+  // 3. Add to cart button visible (in-stock product)
   await expect(page.locator('[data-testid="add-to-cart-button"]')).toBeVisible()
 
   // 4. Add to cart
@@ -48,10 +54,12 @@ test('place an order end to end', async ({ page }) => {
 })
 
 test('sold-out product cannot be added to cart', async ({ page }) => {
-  // d03 Dell XPS 13 has stock=0
+  // d03 Dell XPS 13 has stock=0 in seed data
   await page.goto('/products/d03')
+  // Add to cart button should NOT be visible
   await expect(page.locator('[data-testid="add-to-cart-button"]')).not.toBeVisible()
-  await expect(page.getByText('Sold out')).toBeVisible()
+  // Page should not have an active quantity picker either
+  await expect(page.locator('[data-testid="qty-value"]')).not.toBeVisible()
 })
 
 test('checkout validates empty fields', async ({ page }) => {

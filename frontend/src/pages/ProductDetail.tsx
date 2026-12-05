@@ -77,7 +77,7 @@ export default function ProductDetail() {
 
           <MoneyAmount amount={product.price} style={{ fontSize: '1.6rem', fontWeight: 700, display: 'block', marginBottom: '0.5rem' }} />
 
-          <p style={{ fontSize: '0.85rem', color: soldOut ? '#EF476F' : '#06D6A0', fontWeight: 600, marginBottom: '1rem' }}>
+          <p data-testid="stock-status" style={{ fontSize: '0.85rem', color: soldOut ? '#EF476F' : '#06D6A0', fontWeight: 600, marginBottom: '1rem' }}>
             {soldOut ? 'Sold out' : `${product.stock} in stock`}
           </p>
 
