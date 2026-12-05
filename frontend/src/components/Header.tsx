@@ -23,7 +23,8 @@ export default function Header() {
       </Link>
       <nav style={{ display: 'flex', gap: '1.5rem', alignItems: 'center' }}>
         <Link to="/" style={{ color: '#CDD8DB', fontSize: '0.9rem' }}>Shop</Link>
-        <Link to="/admin/products" style={{ color: '#CDD8DB', fontSize: '0.9rem' }}>Admin</Link>
+        <Link to="/admin/products" style={{ color: '#CDD8DB', fontSize: '0.9rem' }}>Admin: Products</Link>
+        <Link to="/admin/orders" style={{ color: '#CDD8DB', fontSize: '0.9rem' }}>Admin: Orders</Link>
         <button
           data-testid="cart-button"
           onClick={() => navigate('/cart')}
