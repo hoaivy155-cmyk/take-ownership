@@ -1,114 +1,236 @@
-import { useState } from 'react'
-import { getOrders, Order } from '../api'
+
+import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import { useAuth } from '../contexts/AuthContext'
 import MoneyAmount from '../components/MoneyAmount'
 
-const STATUS_COLOR: Record<string, string> = {
-  New: '#118AB2', Shipping: '#FFC145', Completed: '#06D6A0', Cancelled: '#EF476F',
+interface OrderItem {
+  product_name: string
+  quantity: number
+  unit_price: number
+}
+
+interface Order {
+  code: string
+  status: string
+  created_at: string
+  total: number
+  items: OrderItem[]
 }
 
 export default function OrderLookup() {
+  const { user, loading: authLoading, isCustomer } = useAuth()
+
+  const [code, setCode] = useState('')
   const [phone, setPhone] = useState('')
-  const [orders, setOrders] = useState<Order[] | null>(null)
+  const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(false)
+  const [searched, setSearched] = useState(false)
   const [error, setError] = useState('')
 
-  const handleSearch = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const trimmed = phone.trim()
-    if (!trimmed) { setError('Please enter a phone number'); return }
+  useEffect(() => {
+    const controller = new AbortController()
+
+    setOrders([])
+    setSearched(false)
     setError('')
+
+    if (authLoading || !isCustomer) {
+      setLoading(false)
+      return () => controller.abort()
+    }
+
+    async function loadOrders() {
+      setLoading(true)
+
+      try {
+        const response = await fetch('/orders/mine', {
+          credentials: 'include',
+          signal: controller.signal,
+        })
+
+        if (!response.ok) {
+          throw new Error('Could not load your orders.')
+        }
+
+        const data = await response.json()
+
+        if (!Array.isArray(data)) {
+          throw new Error('Invalid order data.')
+        }
+
+        setOrders(data)
+        setSearched(true)
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Could not load orders.'
+          )
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false)
+        }
+      }
+    }
+
+    void loadOrders()
+
+    return () => controller.abort()
+  }, [user?.id, isCustomer, authLoading])
+
+  async function handleSearch(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+
+    setError('')
+    setOrders([])
+    setSearched(false)
     setLoading(true)
+
     try {
-      const result = await getOrders(trimmed)
-      setOrders(result)
-    } catch {
-      setError('Could not fetch orders. Please try again.')
+      const response = await fetch('/orders/lookup', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          order_code: code.trim(),
+          phone: phone.trim(),
+        }),
+      })
+
+      if (response.status === 404) {
+        throw new Error('Order not found. Check your information.')
+      }
+
+      if (!response.ok) {
+        throw new Error('Could not fetch order.')
+      }
+
+      const data = await response.json()
+
+      setOrders([data])
+      setSearched(true)
+
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Search failed.'
+      )
     } finally {
       setLoading(false)
     }
   }
 
+  if (authLoading) {
+    return <p>Loading...</p>
+  }
+
   return (
-    <div style={{ maxWidth: '700px', margin: '0 auto', padding: '2rem 1rem' }}>
-      <h1 style={{ fontSize: '1.6rem', fontWeight: 700, marginBottom: '0.5rem', color: '#073B4C' }}>
-        Order Lookup
-      </h1>
-      <p style={{ color: '#555', marginBottom: '1.5rem', fontSize: '0.9rem' }}>
-        Enter your phone number to view your orders.
-      </p>
+    <div style={{
+      maxWidth: '800px',
+      margin: '0 auto',
+      padding: '2rem 1rem',
+    }}>
+      <h1>{isCustomer ? 'My Orders' : 'Track Order'}</h1>
 
-      <form onSubmit={handleSearch} style={{ display: 'flex', gap: '0.75rem', marginBottom: '1.5rem' }}>
-        <input
-          data-testid="lookup-phone-input"
-          type="text"
-          placeholder="e.g. 0901234567"
-          value={phone}
-          onChange={e => setPhone(e.target.value)}
-          style={{
-            flex: 1, padding: '0.6rem 0.75rem',
-            border: '1.5px solid #CDD8DB', borderRadius: '8px',
-            fontSize: '0.95rem', outline: 'none',
-          }}
-        />
-        <button
-          data-testid="lookup-submit"
-          type="submit"
-          disabled={loading}
-          style={{
-            padding: '0.6rem 1.5rem', background: '#06D6A0', color: '#073B4C',
-            border: 'none', borderRadius: '8px', fontWeight: 700, fontSize: '0.95rem',
-          }}>
-          {loading ? 'Searching…' : 'Search'}
-        </button>
-      </form>
+      {!isCustomer && (
+        <form
+          className="auth-form"
+          onSubmit={handleSearch}
+          style={{ marginBottom: '2rem' }}
+        >
+          <label>Order code</label>
+          <input
+            value={code}
+            onChange={e => setCode(e.target.value)}
+            placeholder="Enter your order code"
+            required
+          />
 
-      {error && <p style={{ color: '#EF476F', marginBottom: '1rem', fontSize: '0.9rem' }}>{error}</p>}
+          <label>Phone number</label>
+          <input
+            data-testid="lookup-phone-input"
+            type="tel"
+            value={phone}
+            onChange={e => setPhone(e.target.value)}
+            placeholder="Enter your phone number"
+            required
+          />
 
-      {orders !== null && orders.length === 0 && (
-        <p style={{ color: '#8aabb5', textAlign: 'center', marginTop: '2rem' }}>
-          No orders found for this phone number.
-        </p>
+          <button
+            data-testid="lookup-submit"
+            disabled={loading}
+            type="submit"
+          >
+            {loading ? 'Searching...' : 'Track order'}
+          </button>
+        </form>
       )}
 
-      {orders && orders.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          {orders.map(o => (
-            <div key={o.id} style={{ background: '#fff', borderRadius: '12px', padding: '1.25rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
-                <div>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '1rem', color: '#073B4C' }}>
-                    {o.code}
-                  </span>
-                  <p style={{ fontSize: '0.8rem', color: '#8aabb5', marginTop: '0.2rem' }}>
-                    {o.created_at ? new Date(o.created_at).toLocaleDateString('vi-VN') : ''}
-                  </p>
-                </div>
-                <span style={{
-                  background: (STATUS_COLOR[o.status] ?? '#CDD8DB') + '22',
-                  color: STATUS_COLOR[o.status] ?? '#555',
-                  borderRadius: '4px', padding: '3px 10px',
-                  fontSize: '0.8rem', fontWeight: 700,
-                }}>
-                  {o.status}
-                </span>
-              </div>
+      {error && (
+        <p className="auth-error" role="alert">{error}</p>
+      )}
 
-              <div style={{ borderTop: '1px solid #F0F4F5', paddingTop: '0.75rem' }}>
-                {o.items?.map(item => (
-                  <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: '0.25rem' }}>
-                    <span>{item.product_name} × {item.quantity}</span>
-                    <MoneyAmount amount={item.unit_price * item.quantity} />
-                  </div>
-                ))}
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid #F0F4F5' }}>
-                  <span>Total</span>
-                  <MoneyAmount amount={o.total} />
-                </div>
-              </div>
+      {loading && <p>Loading orders...</p>}
+
+      {searched && orders.length === 0 && (
+        <p>No orders found.</p>
+      )}
+
+      {orders.map(order => (
+        <div
+          key={order.code}
+          style={{
+            background: '#fff',
+            borderRadius: '12px',
+            padding: '1.5rem',
+            marginBottom: '1rem',
+          }}
+        >
+          <h3>{order.code}</h3>
+
+          <p>Status: <strong>{order.status}</strong></p>
+
+          <p>
+            {order.created_at
+              ? new Date(order.created_at).toLocaleDateString('vi-VN')
+              : ''}
+          </p>
+
+          {(order.items ?? []).map((item, index) => (
+            <div
+              key={index}
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                margin: '8px 0',
+              }}
+            >
+              <span>
+                {item.product_name} × {item.quantity}
+              </span>
+
+              <MoneyAmount
+                amount={item.unit_price * item.quantity}
+              />
             </div>
           ))}
+
+          <hr />
+
+          <div style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            fontWeight: 700,
+          }}>
+            <span>Total</span>
+            <MoneyAmount amount={order.total} />
+          </div>
         </div>
-      )}
+      ))}
     </div>
   )
 }

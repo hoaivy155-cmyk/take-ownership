@@ -1,38 +1,99 @@
 # Submission — Take Ownership
 
 ## Team
-- Do Hoai Vy 
+- Do Hoai Vy
 
 ## URL
 http://localhost:5173
 
 ## How to run
+
 ```bash
 npm install
 npm run seed
+uv run python -m backend.create_admin
 npm run dev
 ```
-Then open http://localhost:5173
+
+Then open http://localhost:5173.
+
+Run the seed command for initial setup only, as it resets existing product and order data.
 
 ## Extras built
-- Sort products by price (asc/desc) and battery (desc)
-- Cart survives browser refresh (localStorage)
-- Checkout validates phone (10 digits starting with 0) and email format
-- Delete product in admin (with confirmation dialog)
-- Change order status in admin; Cancelled restores stock
-- Order lookup by phone number (/orders)
-- Admin overview: revenue, order count, low-stock list (/admin)
+
+- Sort products by price (ascending/descending) and battery health (descending).
+- Cart persistence using localStorage.
+- Checkout validation for phone numbers and email addresses.
+- Delete products in the admin panel with a confirmation dialog.
+- Update order status; cancelled orders restore stock.
+- Guest order lookup using order code and phone number.
+- Admin overview with revenue, order count, and low-stock products.
 
 ## Custom extra feature
-**Recently Viewed** — lưu 5 sản phẩm vừa xem gần nhất vào localStorage, hiển thị ở cuối Home page khi không có filter đang hoạt động. Tồn tại sau khi refresh.
 
-## What isn't finished
-- Authentication / authorization (not required by spec)
+**Recently Viewed** — Stores the five most recently viewed products in localStorage and displays them on the home page when no filters are active. The viewing history persists after a browser refresh.
+
+## Post-Challenge Improvements
+
+The following features were implemented after the official challenge submission:
+
+- Customer registration, login, and logout.
+- Separate administrator login.
+- JWT authentication using HttpOnly cookies.
+- Password hashing with Argon2.
+- Role-based access control for customers and administrators.
+- Protected administrator routes.
+- Role-based navigation.
+- Persistent login sessions.
+- Personal order history for authenticated customers.
+- Secure guest order lookup with limited personal data exposure.
+- Origin-based CSRF protection.
+- Database migration to support user accounts.
+
+## Authentication Routes
+
+| Route | Description |
+|---|---|
+| `/login` | Customer login |
+| `/register` | Customer registration |
+| `/admin/login` | Administrator login |
+| `/admin` | Protected administrator overview |
+| `/orders` | Personal order history or guest order lookup |
 
 ## Extra setup steps
-None. `npm install` runs `uv sync` automatically via postinstall hook.
+
+`npm install` runs `uv sync` automatically through the postinstall hook.
+
+Create an administrator account by running:
+
+```bash
+uv run python -m backend.create_admin
+```
+
+Follow the terminal instructions to configure the administrator's name, email, and password.
+
+Configure a persistent `JWT_SECRET` environment variable to preserve login sessions across backend restarts.
+
+## What isn't finished
+
+- Email verification and password recovery.
+- Production deployment and production-grade security hardening.
+- Full regression testing of the post-challenge authentication features.
 
 ## Test results
-- pytest: 27/27 passed
-- Vitest: 8/8 passed
-- Playwright e2e: 3/3 passed
+
+Previously verified results before the authentication improvements:
+
+- pytest: 27/27 passed.
+- Vitest: 8/8 passed.
+- Playwright E2E: 3/3 passed.
+
+Post-challenge frontend production build: passed.
+
+Additional authentication and authorization tests have been implemented but their final results have not been documented here.
+
+## Development disclosure
+
+Official challenge submission commit: `79db69a`.
+
+The post-challenge improvements were developed with assistance from Kiro and ChatGPT after the official challenge submission deadline.
