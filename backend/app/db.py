@@ -2,10 +2,20 @@
 import os
 from sqlalchemy import (
     create_engine, MetaData, Table, Column,
-    Integer, String, Text, DateTime, ForeignKey, func,
+    Integer, String, Text, DateTime, ForeignKey, func, text,
 )
 
 metadata = MetaData()
+
+users = Table(
+    "users", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("email", String, unique=True, nullable=False),
+    Column("name", String, nullable=False),
+    Column("password_hash", String, nullable=False),
+    Column("role", String, nullable=False, default="customer"),
+    Column("created_at", DateTime, server_default=func.now()),
+)
 
 products = Table(
     "products", metadata,
@@ -33,6 +43,7 @@ orders = Table(
     Column("total", Integer, nullable=False),
     Column("status", String, nullable=False, default="New"),
     Column("created_at", DateTime, server_default=func.now()),
+    Column("user_id", Integer, ForeignKey("users.id"), nullable=True),
 )
 
 order_items = Table(
@@ -66,3 +77,9 @@ def init_engine(url: str | None = None):
 
 def create_tables():
     metadata.create_all(engine)
+    # Safe migration: add user_id to orders if missing (idempotent)
+    with engine.connect() as conn:
+        cols = [row[1] for row in conn.execute(text("PRAGMA table_info(orders)")).fetchall()]
+        if "user_id" not in cols:
+            conn.execute(text("ALTER TABLE orders ADD COLUMN user_id INTEGER REFERENCES users(id)"))
+            conn.commit()

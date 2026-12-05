@@ -7,3 +7,13 @@ dist/
 test-results/
 playwright-report/
 .DS_Store
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Temporary test logs
+*_err.txt
+*_out.txt
+pw_result.txt
