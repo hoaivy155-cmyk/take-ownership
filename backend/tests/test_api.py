@@ -2,6 +2,10 @@
 conftest.py sets DATABASE_URL to a temp file before this module loads,
 so the engine created at import time already points at the test DB.
 """
+
+from backend.app.db import users
+from backend.app.auth import hash_password
+
 import json
 from pathlib import Path
 import pytest
@@ -39,6 +43,38 @@ def reset_db():
 
 client = TestClient(app, raise_server_exceptions=True)
 
+@pytest.fixture
+def admin_client(reset_db):
+    email = "regression-admin@example.com"
+    password = "RegressionAdmin123!"
+
+    with engine.begin() as conn:
+        conn.execute(
+            insert(users).values(
+                email=email,
+                name="Test Admin",
+                password_hash=hash_password(password),
+                role="admin",
+            )
+        )
+
+    with TestClient(
+        app,
+        headers={"Origin": "http://localhost:5173"},
+        raise_server_exceptions=True
+    ) as c:
+
+        r = c.post(
+            "/auth/admin/login",
+            json={
+                "email": email,
+                "password": password,
+            }
+        )
+
+        assert r.status_code == 200, r.text
+
+        yield c
 
 def test_list_products():
     r = client.get("/products")
@@ -153,15 +189,39 @@ def test_order_shipping_charged():
     assert data["total"] == 190_000 + 30_000
 
 
-def test_cancel_order_restores_stock():
+
+def test_cancel_order_restores_stock(admin_client):
     r = client.post("/orders", json={
         "customer_name": "Test",
         "customer_phone": "0901234567",
         "customer_email": "t@t.com",
         "customer_address": "addr",
-        "items": [{"product_id": "d05", "quantity": 2}]
+        "items": [
+            {
+                "product_id": "d05",
+                "quantity": 2
+            }
+        ]
     })
+
+    assert r.status_code == 201, r.text
+
     code = r.json()["code"]
-    assert client.get("/products/d05").json()["stock"] == 6  # was 8
-    client.patch(f"/orders/{code}/status", json={"status": "Cancelled"})
-    assert client.get("/products/d05").json()["stock"] == 8  # restored
+
+    # Stock before cancellation
+    assert client.get(
+        "/products/d05"
+    ).json()["stock"] == 6
+
+    # Admin cancels the order
+    r = admin_client.patch(
+        f"/orders/{code}/status",
+        json={"status": "Cancelled"}
+    )
+
+    assert r.status_code == 200, r.text
+
+    # Stock must be restored
+    assert client.get(
+        "/products/d05"
+    ).json()["stock"] == 8

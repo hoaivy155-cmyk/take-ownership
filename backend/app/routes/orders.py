@@ -1,12 +1,18 @@
 """Order routes."""
 import uuid
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Depends
 from sqlalchemy import select, insert, update
 from pydantic import BaseModel
 from typing import Optional, List
 
 from ..db import engine, products, orders, order_items
 from ..rules import calculate_total, check_stock
+
+from ..dependencies import (
+    get_current_user_optional,
+    get_current_user,
+    require_admin,
+)
 
 router = APIRouter(prefix="/orders", tags=["orders"])
 
@@ -23,13 +29,19 @@ class OrderCreate(BaseModel):
     customer_address: str
     items: List[OrderItem]
 
+class OrderLookup(BaseModel):
+    order_code: str
+    phone: str
 
 def row_to_dict(row) -> dict:
     return dict(row._mapping)
 
 
 @router.get("")
-def list_orders(phone: Optional[str] = Query(None)):
+def list_orders(
+    phone: Optional[str] = Query(None),
+    _admin: dict = Depends(require_admin)
+):
     stmt = select(orders).order_by(orders.c.created_at.desc())
     with engine.connect() as conn:
         order_rows = conn.execute(stmt).fetchall()
@@ -50,8 +62,7 @@ def list_orders(phone: Optional[str] = Query(None)):
     return result
 
 
-@router.get("/{order_code}")
-def get_order(order_code: str):
+def _get_order_data(order_code: str):
     stmt = select(orders).where(orders.c.code == order_code)
     with engine.connect() as conn:
         row = conn.execute(stmt).fetchone()
@@ -66,9 +77,125 @@ def get_order(order_code: str):
     o["items"] = [row_to_dict(r) for r in item_rows]
     return o
 
+@router.get("/mine")
+def list_my_orders(
+    user: dict = Depends(get_current_user)
+):
+    if user["role"] != "customer":
+        raise HTTPException(
+            status_code=403,
+            detail="Customer access required"
+        )
+
+    stmt = (
+        select(orders)
+        .where(orders.c.user_id == user["id"])
+        .order_by(orders.c.created_at.desc())
+    )
+
+    with engine.connect() as conn:
+        order_rows = conn.execute(stmt).fetchall()
+
+        result = []
+
+        for order_row in order_rows:
+            o = row_to_dict(order_row)
+
+            o["created_at"] = (
+                str(o["created_at"])
+                if o.get("created_at") else ""
+            )
+
+            items_stmt = select(order_items).where(
+                order_items.c.order_id == o["id"]
+            )
+
+            item_rows = conn.execute(items_stmt).fetchall()
+
+            o["items"] = [
+                row_to_dict(r) for r in item_rows
+            ]
+
+            result.append(o)
+
+    return result
+
+
+@router.post("/lookup")
+def lookup_order(data: OrderLookup):
+    code = data.order_code.strip().upper()
+    phone = data.phone.strip()
+
+    if not code or not phone:
+        raise HTTPException(
+            status_code=400,
+            detail="Order code and phone are required"
+        )
+
+    stmt = select(orders).where(
+        orders.c.code == code,
+        orders.c.customer_phone == phone,
+        orders.c.user_id.is_(None),
+    )
+
+    with engine.connect() as conn:
+        row = conn.execute(stmt).fetchone()
+
+    if row is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Order not found"
+        )
+
+    order = _get_order_data(code)
+
+    return {
+        "code": order["code"],
+        "status": order["status"],
+        "created_at": order["created_at"],
+        "subtotal": order["subtotal"],
+        "shipping_fee": order["shipping_fee"],
+        "total": order["total"],
+        "items": [
+            {
+                "product_name": item["product_name"],
+                "quantity": item["quantity"],
+                "unit_price": item["unit_price"],
+            }
+            for item in order["items"]
+        ],
+    }
+
+
+@router.get("/{order_code}")
+def get_order(
+    order_code: str,
+    user: dict = Depends(get_current_user)
+):
+    order = _get_order_data(order_code)
+
+    if user["role"] == "admin":
+        return order
+
+    if order.get("user_id") != user["id"]:
+        raise HTTPException(
+            status_code=404,
+            detail="Order not found"
+        )
+
+    return order
 
 @router.post("", status_code=201)
-def create_order(data: OrderCreate):
+def create_order(
+    data: OrderCreate,
+    user: Optional[dict] = Depends(get_current_user_optional)
+):
+    if user is not None and user["role"] != "customer":
+        raise HTTPException(
+            status_code=403,
+            detail="Only customers can place orders"
+        )
+
     if not data.items:
         raise HTTPException(status_code=400, detail="Order must have at least one item")
 
@@ -104,6 +231,7 @@ def create_order(data: OrderCreate):
             shipping_fee=shipping_fee,
             total=total,
             status="New",
+            user_id=user["id"] if user is not None else None,
         )
         result = conn.execute(stmt)
         order_id = result.inserted_primary_key[0]
@@ -125,11 +253,15 @@ def create_order(data: OrderCreate):
                 .values(stock=p["stock"] - qty)
             )
 
-    return get_order(order_code)
+    return _get_order_data(order_code)
 
 
 @router.patch("/{order_code}/status")
-def update_order_status(order_code: str, payload: dict):
+def update_order_status(
+    order_code: str,
+    payload: dict,
+    _admin: dict = Depends(require_admin)
+):
     new_status = payload.get("status")
     valid_statuses = ["New", "Shipping", "Completed", "Cancelled"]
     if new_status not in valid_statuses:
@@ -164,4 +296,4 @@ def update_order_status(order_code: str, payload: dict):
                         .values(stock=p["stock"] + item["quantity"])
                     )
 
-    return get_order(order_code)
+    return _get_order_data(order_code)

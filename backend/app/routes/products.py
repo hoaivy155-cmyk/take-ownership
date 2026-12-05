@@ -95,7 +95,10 @@ def get_product(product_id: str):
 
 
 @router.post("", status_code=201)
-def create_product(data: ProductCreate, _admin: dict = Depends(require_admin)):
+def create_product(
+    data: ProductCreate,
+    _admin: dict = Depends(require_admin)
+):
     import uuid
     new_id = "p" + uuid.uuid4().hex[:8]
     stmt = insert(products).values(
@@ -115,7 +118,11 @@ def create_product(data: ProductCreate, _admin: dict = Depends(require_admin)):
 
 
 @router.put("/{product_id}")
-def update_product(product_id: str, data: ProductUpdate, _admin: dict = Depends(require_admin)):
+def update_product(
+    product_id: str,
+    data: ProductUpdate,
+    _admin: dict = Depends(require_admin)
+):
     changes = {k: v for k, v in data.model_dump().items() if v is not None}
     if not changes:
         raise HTTPException(status_code=400, detail="No fields to update")
@@ -126,9 +133,11 @@ def update_product(product_id: str, data: ProductUpdate, _admin: dict = Depends(
         raise HTTPException(status_code=404, detail="Product not found")
     return get_product(product_id)
 
-
 @router.delete("/{product_id}", status_code=204)
-def delete_product(product_id: str):
+def delete_product(
+    product_id: str,
+    _admin: dict = Depends(require_admin)
+):
     stmt = delete(products).where(products.c.id == product_id)
     with engine.begin() as conn:
         result = conn.execute(stmt)
